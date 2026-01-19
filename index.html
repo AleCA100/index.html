@@ -1,0 +1,765 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simulación Bobina de Tesla</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: Arial, sans-serif;
+            background: linear-gradient(to bottom, #1a1a2e, #16213e);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            color: white;
+            overflow: hidden;
+        }
+
+        h1 {
+            margin: 20px 0;
+            font-size: 2em;
+            text-align: center;
+            text-shadow: 0 0 10px rgba(0, 255, 255, 0.5);
+        }
+
+        #simulation-container {
+            position: relative;
+            width: 800px;
+            height: 500px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 2px solid rgba(0, 255, 255, 0.3);
+            border-radius: 10px;
+            overflow: hidden;
+        }
+
+        /* ========== BOBINA DE TESLA ========== */
+        #tesla-coil {
+            position: absolute;
+            left: 100px;
+            top: 150px;
+            width: 100px;
+            height: 250px;
+        }
+
+        /* Base de la bobina */
+        .coil-base {
+            position: absolute;
+            bottom: 0;
+            left: 10px;
+            width: 80px;
+            height: 30px;
+            background: linear-gradient(to bottom, #555, #333);
+            border-radius: 5px;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.3);
+        }
+
+        /* Bobina secundaria (cilindro enrollado) */
+        .coil-secondary {
+            position: absolute;
+            bottom: 30px;
+            left: 15px;
+            width: 70px;
+            height: 150px;
+            background: linear-gradient(to right, #8b4513, #d2691e, #8b4513);
+            border: 2px solid #654321;
+            border-radius: 5px;
+        }
+
+        /* Líneas que simulan el enrollado de alambre */
+        .coil-winding {
+            position: absolute;
+            width: 100%;
+            height: 3px;
+            background: #000;
+            opacity: 0.3;
+        }
+
+        /* Terminal superior - Esfera gris */
+        .coil-top {
+            position: absolute;
+            top: -15px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 90px;
+            height: 90px;
+            background: radial-gradient(circle at 35% 35%, 
+                #d0d0d0 0%, 
+                #a8a8a8 30%, 
+                #808080 60%, 
+                #606060 100%);
+            border-radius: 50%;
+            border: 3px solid #555;
+            box-shadow: 
+                0 4px 12px rgba(0, 0, 0, 0.5),
+                inset -6px -6px 15px rgba(0, 0, 0, 0.4),
+                inset 6px 6px 15px rgba(255, 255, 255, 0.3);
+        }
+
+        /* Contenedor de rayos de la bobina */
+        #coil-lightning-container {
+            position: absolute;
+            top: -20px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 90px;
+            height: 90px;
+            pointer-events: none;
+        }
+
+        /* Rayos eléctricos que emite la bobina cuando está encendida */
+        .coil-lightning {
+            position: absolute;
+            width: 3px;
+            background: linear-gradient(to bottom, #ffffff, #00ffff, transparent);
+            opacity: 0;
+            box-shadow: 0 0 8px #00ffff, 0 0 12px #00ffff;
+            transform-origin: bottom center;
+        }
+
+        /* Animación de rayos cuando la bobina está encendida */
+        .coil-on .coil-lightning {
+            animation: coilSpark 0.4s infinite;
+        }
+
+        @keyframes coilSpark {
+            0%, 100% { 
+                opacity: 0;
+                height: 30px;
+            }
+            50% { 
+                opacity: 1;
+                height: 55px;
+            }
+        }
+
+        /* ========== CAMPO ELÉCTRICO ========== */
+        #electric-field {
+            position: absolute;
+            left: -20px;
+            top: 30px;
+            width: 340px;
+            height: 340px;
+            border-radius: 50%;
+            background: radial-gradient(circle, 
+                rgba(147, 51, 234, 0.4), 
+                rgba(59, 130, 246, 0.3), 
+                rgba(0, 255, 255, 0.2), 
+                transparent);
+            opacity: 0;
+            transition: opacity 0.5s ease;
+            pointer-events: none;
+        }
+
+        /* Campo visible con animación */
+        #electric-field.visible {
+            opacity: 1;
+            animation: fieldPulse 1.5s infinite;
+        }
+
+        @keyframes fieldPulse {
+            0%, 100% {
+                transform: scale(1);
+                opacity: 0.7;
+            }
+            50% {
+                transform: scale(1.15);
+                opacity: 1;
+            }
+        }
+
+        /* Rayos del campo eléctrico */
+        .field-lightning {
+            position: absolute;
+            width: 3px;
+            height: 60px;
+            background: linear-gradient(to bottom, #fff, #00ffff, #9333ea, transparent);
+            opacity: 0;
+            box-shadow: 0 0 15px #00ffff, 0 0 25px #9333ea;
+        }
+
+        #electric-field.visible .field-lightning {
+            animation: fieldFlicker 0.2s infinite;
+        }
+
+        @keyframes fieldFlicker {
+            0%, 100% { opacity: 0; }
+            50% { opacity: 1; }
+        }
+
+        /* Anillos expansivos del campo */
+        .field-ring {
+            position: absolute;
+            border: 2px solid rgba(0, 255, 255, 0.6);
+            border-radius: 50%;
+            opacity: 0;
+        }
+
+        #electric-field.visible .field-ring {
+            animation: ringExpand 2s infinite;
+        }
+
+        @keyframes ringExpand {
+            0% {
+                width: 85px;
+                height: 85px;
+                top: 127px;
+                left: 127px;
+                opacity: 0.8;
+            }
+            100% {
+                width: 340px;
+                height: 340px;
+                top: 0;
+                left: 0;
+                opacity: 0;
+            }
+        }
+
+        /* ========== PATA DE GATO CON FOCO ========== */
+        #hand-bulb {
+            position: absolute;
+            right: 100px;
+            top: 200px;
+            width: 50px;
+            height: 130px;
+            cursor: move;
+            z-index: 10;
+        }
+
+        /* Pata de gato blanco - CORREGIDA (mano arriba, brazo abajo) */
+        .cat-paw {
+            position: absolute;
+            bottom: 0px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 38px;
+            height: 52px;
+        }
+
+        /* Mano de la pata (parte superior con almohadillas que sostiene el foco) */
+        .paw-hand {
+            position: absolute;
+            top: 0;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 38px;
+            height: 24px;
+            background: linear-gradient(to bottom, 
+                #ffffff 0%, 
+                #fafafa 70%, 
+                #f2f2f2 100%);
+            border-radius: 42% 42% 50% 50%;
+            border: 2px solid #e0e0e0;
+            box-shadow: 
+                0 2px 5px rgba(0, 0, 0, 0.1),
+                inset 0 2px 3px rgba(0, 0, 0, 0.04);
+        }
+
+        /* Brazo de la pata (parte inferior delgada) */
+        .paw-arm {
+            position: absolute;
+            bottom: 0;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 20px;
+            height: 32px;
+            background: linear-gradient(to right, 
+                #f5f5f5 0%, 
+                #ffffff 50%, 
+                #f5f5f5 100%);
+            border-radius: 10px;
+            border: 2px solid #e0e0e0;
+            box-shadow: 
+                2px 0 4px rgba(0, 0, 0, 0.08),
+                inset -2px 0 3px rgba(0, 0, 0, 0.05);
+        }
+
+        /* Almohadillas rosadas */
+        .paw-pad {
+            position: absolute;
+            background: radial-gradient(circle at 35% 30%, 
+                #ffd4e5, 
+                #ffb8d4, 
+                #ff9ec7);
+            border-radius: 50%;
+            box-shadow: 
+                inset -1px -1px 2px rgba(0, 0, 0, 0.12),
+                0 1px 2px rgba(255, 180, 210, 0.4);
+        }
+
+        /* Almohadilla principal grande (centro de la mano) */
+        .paw-pad.main {
+            bottom: 5px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 16px;
+            height: 12px;
+            border-radius: 48% 48% 50% 50%;
+        }
+
+        /* Almohadillas de los dedos (4 pequeñas en la parte superior) */
+        .paw-pad.toe {
+            width: 6.5px;
+            height: 6.5px;
+            top: 3px;
+        }
+
+        .paw-pad.toe:nth-child(1) { left: 5px; }
+        .paw-pad.toe:nth-child(2) { left: 13.5px; }
+        .paw-pad.toe:nth-child(3) { left: 22px; }
+        .paw-pad.toe:nth-child(4) { left: 30.5px; }
+
+        /* ========== FOCO (BOMBILLA) ========== */
+        .bulb {
+            position: absolute;
+            top: 0;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 50px;
+            height: 75px;
+        }
+
+        /* Vidrio del foco */
+        .bulb-glass {
+            width: 50px;
+            height: 56px;
+            background: radial-gradient(circle at 40% 30%, 
+                rgba(255, 255, 255, 0.4), 
+                rgba(230, 230, 230, 0.5), 
+                rgba(200, 200, 200, 0.5));
+            border-radius: 50% 50% 45% 45%;
+            border: 2px solid #aaa;
+            position: relative;
+            transition: all 0.3s ease;
+            box-shadow: inset -3px -3px 8px rgba(0, 0, 0, 0.1);
+        }
+
+        /* Filamento del foco */
+        .bulb-filament {
+            position: absolute;
+            top: 19px;
+            left: 19px;
+            width: 10px;
+            height: 19px;
+            background: #666;
+            border-radius: 50%;
+            transition: all 0.3s ease;
+        }
+
+        /* Base del foco */
+        .bulb-base {
+            position: absolute;
+            bottom: 0;
+            left: 10px;
+            width: 30px;
+            height: 19px;
+            background: linear-gradient(to bottom, #999, #666);
+            border-radius: 0 0 5px 5px;
+        }
+
+        /* Estado encendido del foco */
+        .bulb.lit .bulb-glass {
+            background: radial-gradient(circle at 40% 30%, 
+                #ffff66, 
+                #ffff00, 
+                #ffeb3b, 
+                rgba(255, 235, 59, 0.5));
+            box-shadow: 
+                0 0 40px #ffff00, 
+                0 0 70px rgba(255, 255, 0, 0.6),
+                inset -3px -3px 8px rgba(255, 200, 0, 0.3);
+        }
+
+        .bulb.lit .bulb-filament {
+            background: #ff6600;
+            box-shadow: 0 0 15px #ff6600;
+        }
+
+        /* ========== PANEL DE CONTROL ========== */
+        #control-panel {
+            margin-top: 30px;
+            text-align: center;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            align-items: center;
+        }
+
+        .button-row {
+            display: flex;
+            gap: 20px;
+        }
+
+        .control-btn {
+            padding: 15px 35px;
+            font-size: 16px;
+            font-weight: bold;
+            color: white;
+            border: none;
+            border-radius: 50px;
+            cursor: pointer;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.3);
+            transition: all 0.3s ease;
+            min-width: 250px;
+        }
+
+        .control-btn:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 7px 20px rgba(0, 0, 0, 0.4);
+        }
+
+        .control-btn:active:not(:disabled) {
+            transform: translateY(0);
+        }
+
+        .control-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        #toggle-coil {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+
+        #toggle-coil.active {
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+        }
+
+        #toggle-field {
+            background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+        }
+
+        #toggle-field.active {
+            background: linear-gradient(135deg, #43e97b 0%, #38f9d7 100%);
+        }
+
+        .status-container {
+            display: flex;
+            gap: 20px;
+        }
+
+        .status {
+            font-size: 14px;
+            padding: 8px 20px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 20px;
+            display: inline-block;
+        }
+
+        .status.active {
+            background: rgba(147, 51, 234, 0.3);
+        }
+
+        #instructions {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            background: rgba(0, 0, 0, 0.7);
+            padding: 15px;
+            border-radius: 10px;
+            font-size: 13px;
+            max-width: 270px;
+            line-height: 1.6;
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <h1>⚡ Simulación de Bobina de Tesla ⚡</h1>
+    
+    <div id="instructions">
+        <strong>Instrucciones:</strong><br>
+        1. Enciende la bobina de Tesla<br>
+        2. (Opcional) Activa la visualización del campo<br>
+        3. Arrastra la patita del gato con el foco<br>
+        4. El foco se enciende cerca de la bobina activa<br><br>
+        <strong>Física:</strong> La bobina genera un campo electromagnético que puede encender focos inalámbricos dentro de su radio de alcance.
+    </div>
+
+    <div id="simulation-container">
+        <!-- BOBINA DE TESLA -->
+        <div id="tesla-coil">
+            <!-- Terminal superior toroide (bola metálica) -->
+            <div class="coil-top"></div>
+            
+            <!-- Contenedor de rayos eléctricos -->
+            <div id="coil-lightning-container">
+                <div class="coil-lightning" style="top: 40px; left: 10px; transform: rotate(-35deg);"></div>
+                <div class="coil-lightning" style="top: 35px; left: 25px; transform: rotate(-18deg);"></div>
+                <div class="coil-lightning" style="top: 33px; left: 42px; transform: rotate(5deg);"></div>
+                <div class="coil-lightning" style="top: 35px; left: 58px; transform: rotate(22deg);"></div>
+                <div class="coil-lightning" style="top: 40px; left: 73px; transform: rotate(38deg);"></div>
+            </div>
+            
+            <!-- Bobina secundaria con enrollado -->
+            <div class="coil-secondary">
+                <div class="coil-winding" style="top: 10px;"></div>
+                <div class="coil-winding" style="top: 30px;"></div>
+                <div class="coil-winding" style="top: 50px;"></div>
+                <div class="coil-winding" style="top: 70px;"></div>
+                <div class="coil-winding" style="top: 90px;"></div>
+                <div class="coil-winding" style="top: 110px;"></div>
+                <div class="coil-winding" style="top: 130px;"></div>
+            </div>
+            
+            <!-- Base de la bobina -->
+            <div class="coil-base"></div>
+        </div>
+
+        <!-- CAMPO ELÉCTRICO (solo visible cuando se activa) -->
+        <div id="electric-field">
+            <!-- Anillos de ondas expansivas -->
+            <div class="field-ring" style="animation-delay: 0s;"></div>
+            <div class="field-ring" style="animation-delay: 0.5s;"></div>
+            <div class="field-ring" style="animation-delay: 1s;"></div>
+            
+            <!-- Rayos intensos del campo -->
+            <div class="field-lightning" style="top: 15px; left: 40px; transform: rotate(20deg);"></div>
+            <div class="field-lightning" style="top: 30px; left: 80px; transform: rotate(-15deg);"></div>
+            <div class="field-lightning" style="top: 60px; left: 20px; transform: rotate(50deg);"></div>
+            <div class="field-lightning" style="top: 90px; left: 120px; transform: rotate(-40deg);"></div>
+            <div class="field-lightning" style="top: 120px; left: 60px; transform: rotate(70deg);"></div>
+            <div class="field-lightning" style="top: 50px; left: 150px; transform: rotate(-60deg);"></div>
+            <div class="field-lightning" style="top: 100px; left: 30px; transform: rotate(35deg);"></div>
+            <div class="field-lightning" style="top: 75px; left: 170px; transform: rotate(-25deg);"></div>
+        </div>
+
+        <!-- PATA DE GATO CON FOCO -->
+        <div id="hand-bulb">
+            <!-- Foco (bombilla) -->
+            <div class="bulb">
+                <div class="bulb-glass">
+                    <div class="bulb-filament"></div>
+                </div>
+                <div class="bulb-base"></div>
+            </div>
+            
+            <!-- Pata de gato blanco -->
+            <div class="cat-paw">
+                <div class="paw-arm"></div>
+                <div class="paw-hand">
+                    <div class="paw-pad toe"></div>
+                    <div class="paw-pad toe"></div>
+                    <div class="paw-pad toe"></div>
+                    <div class="paw-pad toe"></div>
+                    <div class="paw-pad main"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- PANEL DE CONTROL -->
+    <div id="control-panel">
+        <div class="button-row">
+            <button id="toggle-coil" class="control-btn">🔌 ENCENDER BOBINA</button>
+            <button id="toggle-field" class="control-btn">🌐 MOSTRAR CAMPO</button>
+        </div>
+        
+        <div class="status-container">
+            <div id="status-coil" class="status">Bobina: Apagada</div>
+            <div id="status-field" class="status">Campo: Oculto</div>
+        </div>
+    </div>
+
+    <script>
+        // ========== VARIABLES GLOBALES ==========
+        
+        let coilActive = false;      // Estado de la bobina (encendida/apagada)
+        let fieldVisible = false;    // Estado del campo eléctrico (visible/oculto)
+        
+        // Variables para el sistema de arrastre
+        let isDragging = false;
+        let currentX, currentY;
+        let initialX, initialY;
+        let xOffset = 0, yOffset = 0;
+
+        // ========== REFERENCIAS A ELEMENTOS DEL DOM ==========
+        
+        const teslaCoil = document.getElementById('tesla-coil');
+        const electricField = document.getElementById('electric-field');
+        const handBulb = document.getElementById('hand-bulb');
+        const bulb = handBulb.querySelector('.bulb');
+        
+        // Botones de control
+        const toggleCoilBtn = document.getElementById('toggle-coil');
+        const toggleFieldBtn = document.getElementById('toggle-field');
+        
+        // Indicadores de estado
+        const statusCoil = document.getElementById('status-coil');
+        const statusField = document.getElementById('status-field');
+
+        // ========== FUNCIÓN 1: CONTROL DE LA BOBINA ==========
+        // Esta función enciende o apaga la bobina de Tesla
+        // IMPORTANTE: Si la bobina se apaga, el campo eléctrico también se desactiva automáticamente
+        
+        toggleCoilBtn.addEventListener('click', function() {
+            coilActive = !coilActive;
+            
+            if (coilActive) {
+                // ENCENDER LA BOBINA
+                teslaCoil.classList.add('coil-on');
+                toggleCoilBtn.classList.add('active');
+                toggleCoilBtn.textContent = '🔌 APAGAR BOBINA';
+                statusCoil.textContent = 'Bobina: Encendida ⚡';
+                statusCoil.classList.add('active');
+                
+                // Habilitar el botón del campo eléctrico
+                toggleFieldBtn.disabled = false;
+                
+            } else {
+                // APAGAR LA BOBINA
+                teslaCoil.classList.remove('coil-on');
+                toggleCoilBtn.classList.remove('active');
+                toggleCoilBtn.textContent = '🔌 ENCENDER BOBINA';
+                statusCoil.textContent = 'Bobina: Apagada';
+                statusCoil.classList.remove('active');
+                
+                // LÓGICA CRÍTICA: Al apagar la bobina, el campo debe desactivarse automáticamente
+                if (fieldVisible) {
+                    fieldVisible = false;
+                    electricField.classList.remove('visible');
+                    toggleFieldBtn.classList.remove('active');
+                    toggleFieldBtn.textContent = '🌐 MOSTRAR CAMPO';
+                    statusField.textContent = 'Campo: Oculto';
+                    statusField.classList.remove('active');
+                }
+                
+                // Deshabilitar el botón del campo eléctrico (no se puede mostrar si la bobina está apagada)
+                toggleFieldBtn.disabled = true;
+            }
+            
+            // Verificar si el foco debe encenderse o apagarse
+            checkBulbState();
+        });
+
+        // ========== FUNCIÓN 2: CONTROL DEL CAMPO VISIBLE ==========
+        // Esta función muestra u oculta la visualización del campo eléctrico
+        // IMPORTANTE: Solo funciona si la bobina está encendida
+        
+        toggleFieldBtn.addEventListener('click', function() {
+            // Verificación de seguridad: no permitir activar el campo si la bobina está apagada
+            if (!coilActive) {
+                return;
+            }
+            
+            fieldVisible = !fieldVisible;
+            
+            if (fieldVisible) {
+                // MOSTRAR CAMPO ELÉCTRICO
+                electricField.classList.add('visible');
+                toggleFieldBtn.classList.add('active');
+                toggleFieldBtn.textContent = '🌐 OCULTAR CAMPO';
+                statusField.textContent = 'Campo: Visible 💫';
+                statusField.classList.add('active');
+            } else {
+                // OCULTAR CAMPO ELÉCTRICO
+                electricField.classList.remove('visible');
+                toggleFieldBtn.classList.remove('active');
+                toggleFieldBtn.textContent = '🌐 MOSTRAR CAMPO';
+                statusField.textContent = 'Campo: Oculto';
+                statusField.classList.remove('active');
+            }
+            
+            checkBulbState();
+        });
+
+        // ========== FUNCIÓN 3: CÁLCULO DE DISTANCIA ==========
+        // Calcula la distancia euclidiana entre el foco y el centro del campo electromagnético
+        
+        function getDistance(elem1, elem2) {
+            const rect1 = elem1.getBoundingClientRect();
+            const rect2 = elem2.getBoundingClientRect();
+            
+            const x1 = rect1.left + rect1.width / 2;
+            const y1 = rect1.top + rect1.height / 2;
+            const x2 = rect2.left + rect2.width / 2;
+            const y2 = rect2.top + rect2.height / 2;
+            
+            // Fórmula: d = √((x2-x1)² + (y2-y1)²)
+            return Math.sqrt(Math.pow(x2 - x1, 2) + Math.pow(y2 - y1, 2));
+        }
+
+        // ========== FUNCIÓN 4: VERIFICACIÓN DEL ESTADO DEL FOCO ==========
+        // Determina si el foco debe estar encendido o apagado
+        // 
+        // LÓGICA FÍSICA SIMULADA:
+        // - Una bobina de Tesla genera un campo electromagnético de alta frecuencia
+        // - Este campo puede inducir corriente en dispositivos cercanos (acoplamiento inductivo)
+        // - Un foco fluorescente o LED puede encenderse sin cables dentro de este campo
+        // 
+        // CONDICIONES PARA QUE EL FOCO SE ENCIENDA:
+        // 1. La bobina debe estar encendida (generando campo electromagnético)
+        // 2. El foco debe estar dentro del radio de alcance del campo (distancia < 100px)
+        
+        function checkBulbState() {
+            const distance = getDistance(bulb, electricField);
+            const fieldRadius = 190; // Radio del campo electromagnético en píxeles
+            
+            // El foco se enciende SOLO si:
+            // - La bobina está activa (coilActive = true)
+            // - Y el foco está dentro del alcance (distance < fieldRadius)
+            if (coilActive && distance < fieldRadius) {
+                bulb.classList.add('lit');
+            } else {
+                bulb.classList.remove('lit');
+            }
+        }
+
+        // ========== SISTEMA DE ARRASTRE (DRAG AND DROP) ==========
+        // Permite mover la pata del gato con el foco por la pantalla
+        
+        handBulb.addEventListener('mousedown', dragStart);
+        document.addEventListener('mousemove', drag);
+        document.addEventListener('mouseup', dragEnd);
+
+        function dragStart(e) {
+            initialX = e.clientX - xOffset;
+            initialY = e.clientY - yOffset;
+            
+            if (e.target === handBulb || handBulb.contains(e.target)) {
+                isDragging = true;
+            }
+        }
+
+        function drag(e) {
+            if (isDragging) {
+                e.preventDefault();
+                
+                currentX = e.clientX - initialX;
+                currentY = e.clientY - initialY;
+                
+                xOffset = currentX;
+                yOffset = currentY;
+                
+                setTranslate(currentX, currentY, handBulb);
+                
+                // Verificar continuamente si el foco debe encenderse mientras se mueve
+                checkBulbState();
+            }
+        }
+
+        function dragEnd(e) {
+            initialX = currentX;
+            initialY = currentY;
+            isDragging = false;
+        }
+
+        function setTranslate(xPos, yPos, el) {
+            el.style.transform = `translate3d(${xPos}px, ${yPos}px, 0)`;
+        }
+
+        // ========== INICIALIZACIÓN ==========
+        // Al cargar la página, el botón del campo está deshabilitado hasta que se encienda la bobina
+        toggleFieldBtn.disabled = true;
+        checkBulbState();
+    </script>
+</body>
+</html>
